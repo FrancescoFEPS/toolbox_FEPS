@@ -24,6 +24,7 @@ On the home page the tools are grouped by type, with a title per group.
 | Lists and documents | List cleaner | `cleaner/` | Cleans an Excel/CSV list (spaces, capitals, empty rows, duplicates, wrong emails, comparison with another list). |
 | Lists and documents | PDF merge and split | `pdf/` | Merges PDFs, takes pages out of a PDF, or splits a PDF into several files. |
 | Lists and documents | PDF to JPG | `pdfjpeg/` | Turns the pages of a PDF into JPG images (one JPG, or a zip with one JPG per page). |
+| Lists and documents | Comms templates reader | `commstemplates/` | Reads the filled-in events and publications comms templates (Word or PDF) and gathers a few answers in one table (copy or Excel). |
 
 Set aside for now: **Quote visuals** (`quotecard/`). It was removed from the repository and from the home page until a better style is found.
 
@@ -54,6 +55,7 @@ calendar/      calendar.html + calendar.js
 cleaner/       cleaner.html + cleaner.js
 pdf/           pdf.html + pdf.js
 pdfjpeg/       pdfjpeg.html + pdfjpeg.js
+commstemplates/ commstemplates.html + commstemplates.js
 blur/          blur.html + blur.js
 gifmaker/      gifmaker.html + gifmaker.js
 flickr/        flickr.html + flickr.js
@@ -144,6 +146,14 @@ Rules of the structure:
 - Output: one page gives `<file>_p1.jpg`; several pages give `<file>_jpg.zip` with `<file>_p01.jpg`, `<file>_p02.jpg`... (page numbers padded to the number of digits of the page total). Pages are drawn on a white background, because a JPG cannot be transparent.
 - A page of more than 50 million pixels is reduced to fit in the browser, and the page tells the user. Password-protected PDFs are refused with a clear message.
 - Not shipped: the pdf.js standard fonts and CMaps. A PDF without its own fonts is drawn with similar fonts of the browser. If this becomes a problem, add the `standard_fonts` and `cmaps` folders of pdfjs-dist to `assets/` and pass `standardFontDataUrl` and `cMapUrl` to `getDocument`.
+
+**Comms templates reader**
+- Input: the filled-in "TEMPLATE - EVENTS - COMMS" and "TEMPLATE - PUBLICATIONS - COMMS" files, as Word (.docx) or PDF, several at once, mixed. The type comes from the file name (it must contain "template - events" or "template - publications": capitals, underscores and other characters do not matter, so `Copy_of_TEMPLATE_-_EVENTS_-_COMMS__1__docx.pdf` works); if the name does not say, the title inside the file ("EVENTS' TEMPLATE FOR COMMS") is used.
+- What is collected is defined in `FIELDS` at the top of `commstemplates.js` (a label test per field, on the label with only letters a-z kept): events = hashtags and influencers, comms-related comments, partners' comms contact person; publications = added value (what makes this publication different), key findings, argument, methodology, case studies/countries, hashtags and influencers, comms-related comments, partners' comms contact person. Empty cells are fine (blank result); a label that is not in the file is shown as "not found".
+- Word: the first cell of each table row is the label, the other cells are the answer (paragraphs become lines). Text added with Track Changes is read, deleted text is ignored. Uses JSZip only.
+- PDF: uses pdf.js (`assets/pdf.min.mjs`, loaded on demand like PDF to JPG). A PDF has no real table, so it is rebuilt from the position of each piece of text: on the lines that start in the label column, the first big gap (7 points or more) marks where the answer column starts; a new row starts when the label column jumps down by more than 1.5 lines; the lines of the answer column belong to the row above. In an answer, wrapped lines are glued back (a line ending with a hyphen is glued without space and keeps its hyphen: "well-" + "known"), and a bullet, a numbered item or a blank line starts a new line. Consecutive paragraphs without a blank line between them cannot be told from wrapped lines, so they are glued. A scanned PDF (no text) and a password-protected PDF are refused with a message.
+- Output: one table per type with one row per file; "Copy" gives tab-separated text (cells with several lines are quoted) to paste in Google Sheets or Excel, and "Download as Excel" gives `comms_templates.xlsx` with a sheet per type (written by the tool with JSZip, wrapped text, frozen header row).
+- Limits: it relies on the label texts of the current templates; if the templates change, update `FIELDS`. A PDF may be read less well than the Word file, especially if the label and answer columns are very close together.
 
 **Blur and hide**
 - Images only (JPG, PNG, WebP). The user drags rectangles on the image (mouse or finger); each is pixelated, blurred or covered with a black box. The result is a flat new image, so the hidden pixels cannot be recovered, and the original's metadata (EXIF, GPS) is not copied.

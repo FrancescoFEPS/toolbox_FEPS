@@ -1,12 +1,10 @@
 # Changelog
 
-## [1.0.8] - 2026-11-26
+## [1.0.8] - 2026-11-28
 
-### Fixed
-- **Registration list** (`registration/registration.js`):
-  - Loaded both `Registration_template_FEPS.docx` (default, with FEPS logo) and `Registration_template.docx` (blank header when `"No logo at all (not even FEPS)"` is checked), switching automatically between the two templates.
-  - Fixed the `"Cannot read properties of null (reading 'async')"` error when building the Word document by safely resolving header, footer, and relationship XML parts inside the active `.docx` template.
-  - Improved Excel/CSV file loading and manual text box parsing with clear English status messages.
+### Added
+- **Comms templates reader** (`commstemplates/commstemplates.html`, `commstemplates/commstemplates.js`): new tool in the group "Lists and documents". Reads the filled-in events and publications comms templates (Word or PDF, several files at once) and collects a few answers per file: hashtags and influencers, comments for comms and partners' comms contact for events; added value, key findings, argument, methodology, case studies, hashtags and influencers, comments for comms and partners' comms contact for publications. The type comes from the file name ("template - events" / "template - publications"). Empty cells are accepted. One table per type, "Copy" for Google Sheets or Excel, and "Download as Excel" (one sheet per type). Uses `assets/jszip.min.js` and `assets/pdf.min.mjs` (already in the repository).
+- **Home page** (`index.html`): new "Comms templates reader" card, in the Lists and documents group.
 
 ## [1.0.7] - 2026-11-23
 
