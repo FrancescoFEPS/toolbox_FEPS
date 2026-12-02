@@ -20,7 +20,8 @@ main{display:block;max-width:none}
 .tablewrap table{border-collapse:collapse;font-size:.88rem}
 .tablewrap th,.tablewrap td{padding:7px 10px;border-bottom:1px solid #eceef1;border-right:1px solid #eceef1;text-align:left;vertical-align:top;min-width:200px;max-width:360px;white-space:pre-wrap;overflow-wrap:anywhere}
 .tablewrap th{position:sticky;top:0;background:#f8f9fb;z-index:1}
-.tablewrap td.fn{min-width:160px;font-weight:600}
+.tablewrap td.fn{min-width:160px;font-weight:600;position:sticky;left:0;background:#fff;z-index:1}
+.tablewrap th:first-child{left:0;z-index:2}
 .tablewrap td.nf{color:var(--muted);font-style:italic}
 #results h3{margin:14px 0 0;font-size:1.05rem}
 .actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}
@@ -37,7 +38,7 @@ button.alt:hover:not(:disabled){background:var(--tint);border-color:var(--red)}b
     <p class="back"><a href="../">Back to all tools</a></p>
     <h1>Comms templates reader</h1>
     <p class="lede">Drop the filled-in “events” and “publications” comms templates (Word or PDF) and get the answers you need in one table.</p>
-    <p class="how">How it works: the page recognises each file by its name, reads the table inside it and collects a few answers (hashtags, comments for comms, contact person…). Cells that are empty are fine. Nothing is changed in your files.</p>
+    <p class="how">How it works: the page recognises each file by its name, reads the table inside it and collects the answers, row by row. A few rows you do not need are left out. Cells that are empty are fine. Nothing is changed in your files.</p>
   </header>
   <main>
     <div class="steps">
@@ -55,7 +56,7 @@ button.alt:hover:not(:disabled){background:var(--tint);border-color:var(--red)}b
 
       <section class="step" id="step2"><div class="num" aria-hidden="true"><span>2</span></div><div>
         <h2>Check what was found</h2>
-        <p>Events: hashtags and influencers, comments for comms, partners’ comms contact. Publications: added value, key findings, argument, methodology, case studies, hashtags and influencers, comments for comms, partners’ comms contact.</p>
+        <p>Every row of the template is collected (also the “BLURB” and “SOCIAL MEDIA KEY MESSAGES” texts under the table), <strong>except</strong>: for events, the hashtags and influencers, the comments for comms and the partners’ comms contact; for publications, the added value (“what makes this publication different”), the key findings, the argument, the methodology, the case studies, the hashtags and influencers, the comments for comms and the partners’ comms contact.</p>
         <div id="empty" class="empty">The answers will appear here once you add a file.</div>
         <div id="results"></div>
       </div></section>
@@ -77,7 +78,8 @@ button.alt:hover:not(:disabled){background:var(--tint);border-color:var(--red)}b
     <h2>Questions</h2>
     <details><summary>Are my files uploaded anywhere?</summary><div><p>No. Everything happens inside your browser, on your computer.</p></div></details>
     <details><summary>The page says a file is “not recognised”</summary><div><p>The name of the file must contain “template - events” or “template - publications”. Rename the file and add it again. If the name is wrong but the title inside the file is the usual one (“EVENTS’ TEMPLATE FOR COMMS”), the page also recognises it from the title.</p></div></details>
-    <details><summary>A cell says “not found”</summary><div><p>The label of that row (for example “Key findings”) was not found in the file. The template may have been changed, or the label was typed differently. An <em>empty</em> answer is not “not found”: the cell is simply left blank.</p></div></details>
+    <details><summary>A cell says “not found”</summary><div><p>The columns come from the rows of the templates. “Not found” means this file has no row with that title: the template may have been changed (a row added, removed or renamed). An <em>empty</em> answer is not “not found”: the cell is simply left blank.</p></div></details>
+    <details><summary>Why is the text already written in the template not in the table?</summary><div><p>The notes of the template that are still there when nobody wrote anything (“Shutterstock link of the picture”, “Only if directly connected…”, or a single dash) are treated as an empty answer.</p></div></details>
     <details><summary>What about suggestions made with Track Changes?</summary><div><p>In a Word file, text that was added with Track Changes is read, and text that was deleted is ignored. Comments in the margin are not read. In a PDF, the text is read as it is printed, so a deleted text that is still visible (crossed out) is read too.</p></div></details>
     <details><summary>The text of a PDF answer is not exactly as written</summary><div><p>A PDF has no real table: the page rebuilds it from the position of the text. Lines cut at the end of a line are glued back together, and a bullet or a blank line starts a new line in the cell. Check the answers of a PDF against the file when it matters, and prefer the Word file if you have both.</p></div></details>
     <details><summary>A PDF made from a scan is not read</summary><div><p>A scan is a picture of the page, with no text inside, so there is nothing to read. Ask for the Word file or a PDF exported from Word or Google Docs.</p></div></details>

@@ -1,10 +1,20 @@
 # Changelog
 
-## [1.0.8] - 2026-11-28
+Newest first. One entry per delivery. Old entries are kept as a history.
+
+## [1.0.9] - 2026-11-28
 
 ### Added
-- **Comms templates reader** (`commstemplates/commstemplates.html`, `commstemplates/commstemplates.js`): new tool in the group "Lists and documents". Reads the filled-in events and publications comms templates (Word or PDF, several files at once) and collects a few answers per file: hashtags and influencers, comments for comms and partners' comms contact for events; added value, key findings, argument, methodology, case studies, hashtags and influencers, comments for comms and partners' comms contact for publications. The type comes from the file name ("template - events" / "template - publications"). Empty cells are accepted. One table per type, "Copy" for Google Sheets or Excel, and "Download as Excel" (one sheet per type). Uses `assets/jszip.min.js` and `assets/pdf.min.mjs` (already in the repository).
+- **Comms templates reader** (`commstemplates/commstemplates.html`, `commstemplates/commstemplates.js`): new tool in the group "Lists and documents". Reads the filled-in events and publications comms templates (Word or PDF, several files at once) and collects every row of the template, plus the "BLURB" and "SOCIAL MEDIA KEY MESSAGES" texts under the table, except a few rows that are not needed: for events the hashtags and influencers, the comments for comms and the partners' comms contact; for publications also the added value, the key findings, the argument, the methodology and the case studies. The type comes from the file name ("template - events" / "template - publications"). Empty cells are accepted, and notes of the template that nobody replaced are treated as empty. One table per type, "Copy" for Google Sheets or Excel, and "Download as Excel" (one sheet per type). Uses `assets/jszip.min.js` and `assets/pdf.min.mjs` (already in the repository).
 - **Home page** (`index.html`): new "Comms templates reader" card, in the Lists and documents group.
+
+## [1.0.8] - 2026-11-26
+
+### Fixed
+- **Registration list** (`registration/registration.js`):
+  - Loaded both `Registration_template_FEPS.docx` (default, with FEPS logo) and `Registration_template.docx` (blank header when `"No logo at all (not even FEPS)"` is checked), switching automatically between the two templates.
+  - Fixed the `"Cannot read properties of null (reading 'async')"` error when building the Word document by safely resolving header, footer, and relationship XML parts inside the active `.docx` template.
+  - Improved Excel/CSV file loading and manual text box parsing with clear English status messages.
 
 ## [1.0.7] - 2026-11-23
 
@@ -30,9 +40,6 @@
 - **PDF text cleaner** (`pdftext/pdftext.html`, `pdftext/pdftext.js`): new tool in the group "Newsletter and website". Glues back the lines of a text copied from a PDF, keeps the real paragraphs, repairs words cut with a hyphen, turns joined letters (ﬁ, ﬂ) back into normal letters, and has a "Copy" button for WordPress.
 - **Home page** (`index.html`): new "PDF text cleaner" card, in the Newsletter and website group.
 
-### Changed
-- **README** (`README.md`): the tool is added to the table, the structure and "How each tool works".
-
 ## [1.0.3] - 2026-11-22
 
 ### Fixed
@@ -50,10 +57,6 @@ Fixes found while reading the code. No change to the look of any tool.
 - **Add to calendar** (`calendar/calendar.js`): the links in the Sarbacane code now have `rel="noopener"`.
 - **Image resizer** (`imageresizer/imageresizer.html`): the FAQ about adding formats no longer asks colleagues to edit a JavaScript file.
 - **README**: `assets/people.js` added to the structure; the Registration section no longer mentions the STATUS filter (removed on purpose: people are removed by hand with "Remove"); notes updated for the changes above.
-
-### Changed
-- **README** (`README.md`): brought up to date with everything that exists: Video to GIF and Flickr link maker (tables, structure, how they work), `assets/gif.js` and `assets/heic2any.min.js`, the new input formats of the Image resizer (GIF, BMP, AVIF, SVG, HEIC), and details missing for Nameplates, Registration, List cleaner, QR code and Blur. A short section explains how README and CHANGELOG are kept up to date.
-- **Changelog** (`CHANGELOG.md`): the entry of 2026-11-22 now follows the version logic (Added / Changed / Fixed). No old entry was removed.
 
 Not changed on purpose: the Sarbacane cleaner, and the size limit of the Image resizer (large images are needed for Canva).
 

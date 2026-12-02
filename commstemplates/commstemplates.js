@@ -2,23 +2,28 @@
 const $ = id => document.getElementById(id);
 let pdfjs = null, files = [], nextId = 1;
 
-/* ---------- What to collect, per type of template ---------- */
-const SHARED = [
-  { key: "hashtags", name: "Relevant #hashtags & “influencers” suggestions", test: n => n.includes("hashtags") },
-  { key: "comms", name: "Comms-related comments", test: n => n.includes("commsrelatedcomments") },
-  { key: "partner", name: "Partners’ comms contact person", test: n => n.includes("partnerscommscontact") }
+/* ---------- What is NOT collected, per type of template (everything else is) ---------- */
+const SHARED_OUT = [
+  n => n.includes("hashtags"),                      // Relevant #hashtags & "influencers" suggestions
+  n => n.includes("commsrelatedcomments"),          // Comms related comments
+  n => n.includes("partnerscommscontact")           // Partners' comms contact person
 ];
-const FIELDS = {
-  events: SHARED,
+const LEFT_OUT = {
+  events: SHARED_OUT,
   publications: [
-    { key: "added", name: "Added value (what makes this publication different)", test: n => n.includes("whatmakesthispublicationdifferent") },
-    { key: "findings", name: "Key findings", test: n => n.startsWith("keyfindings") },
-    { key: "argument", name: "Argument", test: n => n.startsWith("argument") },
-    { key: "method", name: "Methodology", test: n => n.startsWith("methodology") },
-    { key: "cases", name: "Case studies / countries analysed", test: n => n.startsWith("casestudies") },
-    ...SHARED
+    n => n.includes("whatmakesthispublicationdifferent"),   // Added value - What makes this publication different from others?
+    n => n.startsWith("keyfindings"),
+    n => n.startsWith("argument"),
+    n => n.startsWith("methodology"),
+    n => n.startsWith("casestudies"),
+    ...SHARED_OUT
   ]
 };
+/* Rows that are only titles of a section, and answers that are the text already written in the template. */
+const SECTION_TITLES = new Set(["basics", "publicationsaddedvalueimpact"]);
+const TEMPLATE_HINTS = new Set(["shutterstocklinkofthepicture", "onlyifdirectlyconnectedserieslauncheventetc"]);
+/* Titles of the free-text parts under the table. */
+const BLURB = /^(BLURB NEWSLETTER|BLURB WEBSITE|SOCIAL MEDIA KEY MESSAGES|Any suggestions\?)\s*:?\s*/i;
 const TYPE_TITLE = { events: "Events", publications: "Publications" };
 const squash = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
 /* The type comes from the file name ("template - events" or "template - publications"); the title inside the file is the back-up. */
@@ -65,9 +70,18 @@ async function readDocx(buf) {
   const rows = [];
   for (const tr of xml.getElementsByTagNameNS(W, "tr")) {
     const cells = [...tr.children].filter(c => c.localName === "tc");
-    if (!cells.length) continue;
+    if (cells.length < 2) continue;   // a row with one cell is a title of a section
     rows.push({ label: cellText(cells[0]).replace(/\n/g, " "), answer: cells.slice(1).map(cellText).filter(Boolean).join("\n") });
   }
+  /* Free text under the table: "BLURB WEBSITE:", "SOCIAL MEDIA KEY MESSAGES:"... then the paragraphs that follow. */
+  const body = xml.getElementsByTagNameNS(W, "body")[0];
+  let cur = null;
+  for (const p of body ? [...body.children].filter(c => c.localName === "p") : []) {
+    const t = paraText(p).replace(/[ \t\u00A0]+/g, " ").replace(/\n/g, " ").trim(), m = BLURB.exec(t);
+    if (m) { cur = { label: m[1], lines: [] }; rows.push(cur); if (t.slice(m[0].length)) cur.lines.push(t.slice(m[0].length)); }
+    else if (cur && t) cur.lines.push(t);
+  }
+  for (const r of rows) if (r.lines) { r.answer = r.lines.join("\n"); delete r.lines; }
   const head = [...xml.getElementsByTagNameNS(W, "p")].slice(0, 6).map(paraText).join(" ");
   return { rows, head };
 }
@@ -118,36 +132,53 @@ function pdfRows(items) {
     }
   }
   for (const ln of lines) ln.items.sort((a, b) => a.x - b.x);
+  /* The free text under the table starts at the first title like "BLURB WEBSITE:". */
+  const first = lines.findIndex(l => BLURB.test(joinItems(l.items)));
+  const tableLines = first < 0 ? lines : lines.slice(0, first), tailLines = first < 0 ? [] : lines.slice(first);
   const L = Math.min(...items.filter(i => i.s.trim()).map(i => i.x));
   /* Where does the answer column start? On a line that starts in the label column, the first big gap is the border of the cell. */
   const cands = [];
-  for (const ln of lines) {
+  for (const ln of tableLines) {
     const its = ln.items.filter(i => i.s.trim());
     if (!its.length || its[0].x >= L + 30) continue;
     for (let k = 1; k < its.length; k++) if (its[k].x - (its[k - 1].x + its[k - 1].w) >= 7) { cands.push(its[k].x); break; }
   }
   const cut = cands.length ? Math.min(...cands) - 4 : Infinity;
-  for (const ln of lines) {
+  for (const ln of tableLines) {
     ln.left = ln.items.filter(i => i.x < cut); ln.right = ln.items.filter(i => i.x >= cut);
     ln.leftText = joinItems(ln.left); ln.rightText = joinItems(ln.right);
   }
+  /* The labels all start at the same place (the text of the title, the introduction or the section titles starts elsewhere). */
+  const starts = new Map();
+  for (const ln of tableLines) { const f = ln.left.find(i => i.s.trim()); if (f) starts.set(Math.round(f.x), (starts.get(Math.round(f.x)) || 0) + 1); }
+  let labelX = null, best = 0;
+  for (const [k, c] of starts) if (c > best) { best = c; labelX = k; }
+  const isLabel = ln => { const f = ln.left.find(i => i.s.trim()); return !!f && labelX !== null && Math.abs(f.x - labelX) <= 2.5; };
   /* A new row starts when the label column jumps down by more than one line. */
   const rows = []; let prev = null;
-  for (const ln of lines.filter(l => l.leftText)) {
+  for (const ln of tableLines.filter(l => l.leftText && isLabel(l))) {
     const h = Math.max(...ln.left.map(i => i.h), 10);
     if (!prev || prev.p !== ln.p || prev.y - ln.y > 1.5 * h) rows.push({ p: ln.p, y: ln.y, label: ln.leftText, right: [] });
     else rows[rows.length - 1].label += " " + ln.leftText;
     prev = ln;
   }
-  for (const ln of lines) {
+  for (const ln of tableLines) {
     if (!ln.rightText) continue;
     for (let k = rows.length - 1; k >= 0; k--) {
       const r = rows[k];
       if (r.p < ln.p || (r.p === ln.p && r.y + 4 >= ln.y)) { r.right.push(ln); break; }
     }
   }
+  const out = rows.map(r => ({ label: r.label, answer: answerText(r.right) }));
+  let cur = null;
+  for (const ln of tailLines) {
+    const t = joinItems(ln.items), m = BLURB.exec(t);
+    if (m) { cur = { label: m[1], lines: [] }; out.push(cur); if (t.slice(m[0].length)) cur.lines.push({ p: ln.p, y: ln.y, right: ln.items, rightText: t.slice(m[0].length) }); }
+    else if (cur && t) cur.lines.push({ p: ln.p, y: ln.y, right: ln.items, rightText: t });
+  }
+  for (const r of out) if (r.lines) { r.answer = answerText(r.lines); delete r.lines; }
   const head = lines.slice(0, 6).map(l => joinItems(l.items)).join(" ");
-  return { rows: rows.map(r => ({ label: r.label, answer: answerText(r.right) })), head, hasText: items.some(i => i.s.trim()) };
+  return { rows: out, head };
 }
 async function readPdf(buf) {
   const L = await lib();
@@ -163,16 +194,25 @@ async function readPdf(buf) {
 }
 
 /* ---------- Collecting the answers ---------- */
+/* "Title Keep it short! (8 words max)" -> "Title Keep it short!" : the name of the column, without the notes of the template. */
+const shortLabel = l => l.replace(/https?:\/\/\S+/g, " ").split(/ \(/)[0].replace(/\s+/g, " ").trim();
+function cleanAnswer(a) {
+  const t = a.trim();
+  return /^[-–—]$/.test(t) || TEMPLATE_HINTS.has(squash(t)) ? "" : t;
+}
 function collect(type, rows) {
-  const values = {}, found = {};
-  for (const f of FIELDS[type]) {
-    const r = rows.find(r => f.test(squash(r.label)));
-    found[f.key] = !!r; values[f.key] = r ? r.answer : "";
+  const cols = [], seen = new Set();
+  for (const r of rows) {
+    const n = squash(r.label);
+    if (!n || SECTION_TITLES.has(n) || LEFT_OUT[type].some(t => t(n))) continue;
+    const name = shortLabel(r.label), key = squash(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key); cols.push({ key, name, value: cleanAnswer(r.answer) });
   }
-  return { values, found };
+  return { cols };
 }
 async function addFile(file) {
-  const entry = { id: nextId++, name: file.name, size: file.size, type: null, error: "", values: {}, found: {} };
+  const entry = { id: nextId++, name: file.name, size: file.size, type: null, error: "", cols: [] };
   files.push(entry);
   try {
     const buf = await file.arrayBuffer();
@@ -201,26 +241,31 @@ function renderFiles() {
     li.append(nm, meta, rm); return li;
   }));
 }
+function columnsOf(type) {
+  const cols = [], seen = new Set();
+  for (const f of ofType(type)) for (const c of f.cols) if (!seen.has(c.key)) { seen.add(c.key); cols.push({ key: c.key, name: c.name }); }
+  return cols;
+}
 function tableFor(type) {
-  const list = ofType(type), fields = FIELDS[type];
+  const list = ofType(type), cols = columnsOf(type);
   const box = document.createElement("div");
   const h = Object.assign(document.createElement("h3"), { textContent: TYPE_TITLE[type] + " (" + list.length + (list.length === 1 ? " file)" : " files)") });
   const wrap = Object.assign(document.createElement("div"), { className: "tablewrap" }), tb = document.createElement("table"), tr = document.createElement("tr");
-  for (const t of ["File", ...fields.map(f => f.name)]) tr.append(Object.assign(document.createElement("th"), { textContent: t }));
-  tb.append(Object.assign(document.createElement("thead"), {}), document.createElement("tbody")); tb.tHead.append(tr);
+  for (const t of ["File", ...cols.map(c => c.name)]) tr.append(Object.assign(document.createElement("th"), { textContent: t }));
+  tb.append(document.createElement("thead"), document.createElement("tbody")); tb.tHead.append(tr);
   for (const f of list) {
     const row = document.createElement("tr");
     row.append(Object.assign(document.createElement("td"), { textContent: f.name, className: "fn" }));
-    for (const fd of fields) {
-      const td = document.createElement("td");
-      if (!f.found[fd.key]) { td.textContent = "not found"; td.className = "nf"; } else td.textContent = f.values[fd.key];
+    for (const col of cols) {
+      const c = f.cols.find(x => x.key === col.key), td = document.createElement("td");
+      if (!c) { td.textContent = "not found"; td.className = "nf"; } else td.textContent = c.value;
       row.append(td);
     }
     tb.tBodies[0].append(row);
   }
   wrap.append(tb); box.append(h, wrap);
-  const missing = list.filter(f => fields.some(fd => !f.found[fd.key]));
-  if (missing.length) box.append(Object.assign(document.createElement("p"), { className: "hint error", textContent: "“not found” means the label is not in the file (the template may have been changed): " + missing.map(f => f.name).join(", ") + "." }));
+  const missing = list.filter(f => cols.some(col => !f.cols.some(x => x.key === col.key)));
+  if (missing.length) box.append(Object.assign(document.createElement("p"), { className: "hint error", textContent: "“not found” means the file has no row with that title (the template may have been changed): " + missing.map(f => f.name).join(", ") + "." }));
   return box;
 }
 function refresh() {
@@ -234,8 +279,8 @@ function refresh() {
 }
 const cell = s => /["\t\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 function tableData(type) {
-  const fields = FIELDS[type];
-  return [["File", ...fields.map(f => f.name)], ...ofType(type).map(f => [f.name, ...fields.map(fd => f.values[fd.key] || "")])];
+  const cols = columnsOf(type);
+  return [["File", ...cols.map(c => c.name)], ...ofType(type).map(f => [f.name, ...cols.map(col => (f.cols.find(x => x.key === col.key) || {}).value || "")])];
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); }
