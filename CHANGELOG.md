@@ -1,6 +1,9 @@
 # Changelog
 
-Newest first. One entry per delivery. Old entries are kept as a history.
+## [1.0.10] - 2026-12-03
+
+### Fixed
+- **PDF to JPG** (`pdfjpeg/pdfjpeg.js`, `assets/wasm/`): images stored as JPEG 2000 (JPX) were not drawn (a PDF with a big central illustration and logos came out with blank space). pdf.js needs its decoders for them: they are now shipped in `assets/wasm/` (`openjpeg.wasm`, `qcms_bg.wasm`, `jbig2.wasm` and the two `*_nowasm_fallback.js` files, same version 6.2.108) and passed to `getDocument` with `wasmUrl` and `useWorkerFetch: true` (the second one is needed for ICC colour profiles).
 
 ## [1.0.9] - 2026-11-28
 

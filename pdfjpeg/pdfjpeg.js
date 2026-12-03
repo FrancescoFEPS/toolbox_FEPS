@@ -14,6 +14,8 @@ async function lib() {
   }
   return pdfjs;
 }
+/* Folder with the pdf.js decoders (openjpeg.wasm for JPEG 2000 images, qcms_bg.wasm for ICC colour profiles). Without it, such images are not drawn. useWorkerFetch must be true, otherwise the ICC colour profiles are ignored. */
+const WASM_URL = () => new URL("../assets/wasm/", location.href).href;
 
 /* "1-3, 7, 10-" -> [1,2,3,7,10,...] (page numbers starting at 1) */
 function parseRanges(text, n) {
@@ -57,7 +59,7 @@ async function loadFile(f) {
   try {
     if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") throw new Error("type");
     const L = await lib();
-    pdf = await L.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+    pdf = await L.getDocument({ data: new Uint8Array(await f.arrayBuffer()), wasmUrl: WASM_URL(), useWorkerFetch: true }).promise;
     file = f;
     $("fileMain").textContent = f.name; $("fileSub").textContent = "Click to change."; $("drop").classList.add("loaded"); $("step1").classList.add("done");
     $("srcInfo").textContent = pdf.numPages + (pdf.numPages === 1 ? " page." : " pages.");
