@@ -67,6 +67,9 @@ async function loadFile(f) {
     await draw(p1, Math.min(2, 700 / p1.getViewport({ scale: 1 }).width), $("prev"));
     $("prevBox").hidden = false; $("empty").hidden = true; $("info").textContent = "Page 1 of " + pdf.numPages + ".";
     setStatus("");
+    /* The decoders folder must be on the website, otherwise the pictures of the PDF are left blank without any error. */
+    fetch(WASM_URL() + "openjpeg.wasm", { method: "HEAD" }).then(r => { if (!r.ok) throw 0; })
+      .catch(() => setStatus("Warning: the pictures of some PDFs may be missing, because the folder assets/wasm is not on the website. Ask the person who looks after the toolbox to add it.", "error"));
   } catch (e) {
     pdf = null; $("drop").classList.remove("loaded"); $("fileMain").textContent = "Choose a PDF"; $("fileSub").textContent = "or drop it here"; $("srcInfo").textContent = "";
     setStatus(e && e.name === "PasswordException" ? "This PDF is protected with a password. Remove the protection first, then try again."

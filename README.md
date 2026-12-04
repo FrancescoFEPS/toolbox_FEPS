@@ -42,7 +42,7 @@ assets/
   pdf-lib.min.js           pdf-lib 1.17.1 (MIT), used by the PDF tool
   pdf.min.mjs              pdf.js 6.2.108, legacy build (Apache 2.0), used by PDF to JPG; loaded on demand as a module
   pdf.worker.min.mjs       the worker of pdf.js (same version), loaded by pdf.min.mjs
-  wasm/                    decoders of pdf.js (same version): openjpeg.wasm, qcms_bg.wasm, jbig2.wasm and the two *_nowasm_fallback.js; needed by PDF to JPG to draw JPEG 2000 images and ICC colours
+  wasm/                    decoders of pdf.js (same version): openjpeg.wasm, qcms_bg.wasm, jbig2.wasm, the two *_nowasm_fallback.js and the LICENSE_* files; needed by PDF to JPG to draw JPEG 2000 images and ICC colours
   heic2any.min.js          converts iPhone photos (HEIC) to PNG, used by the Image resizer (loaded only when needed)
 favicon/favicon.png
 nameplates/    nameplates.html + nameplates.js      (+ Nameplates_FEPS.pptx)
@@ -146,7 +146,7 @@ Rules of the structure:
 - The user chooses one PDF, all pages or some pages (ranges such as `1-3, 7, 10-`), a sharpness (Screen 96, Standard 150, High 300 dpi) and a JPG quality (60 to 100%, 90 by default). The first page is shown as a preview.
 - Output: one page gives `<file>_p1.jpg`; several pages give `<file>_jpg.zip` with `<file>_p01.jpg`, `<file>_p02.jpg`... (page numbers padded to the number of digits of the page total). Pages are drawn on a white background, because a JPG cannot be transparent.
 - A page of more than 50 million pixels is reduced to fit in the browser, and the page tells the user. Password-protected PDFs are refused with a clear message.
-- `assets/wasm/` (copied from the `wasm/` folder of pdfjs-dist, same version as pdf.js) is passed to `getDocument` as `wasmUrl`, with `useWorkerFetch: true`. Without it, JPEG 2000 (JPX) images, which many PDFs made with InDesign, Canva or Affinity use for photos and logos, are not drawn at all (blank space), and ICC colour profiles are ignored. If an image is missing, check the browser console for a 404 on `openjpeg.wasm`. Not handled: CMYK ICC profiles (would need `iccUrl` and the file `CGATS001Compat-v2-micro.icc`).
+- `assets/wasm/` (copied from the `wasm/` folder of pdfjs-dist, same version as pdf.js) is passed to `getDocument` as `wasmUrl`, with `useWorkerFetch: true`. Without it, JPEG 2000 (JPX) images, which many PDFs made with InDesign, Canva or Affinity use for photos and logos, are not drawn at all (blank space), and ICC colour profiles are ignored. If `assets/wasm/openjpeg.wasm` cannot be found, the page shows a warning under the file box (the pictures would otherwise be left blank without any message). Not handled: CMYK ICC profiles (would need `iccUrl` and the file `CGATS001Compat-v2-micro.icc`).
 - Not shipped: the pdf.js standard fonts and CMaps. A PDF without its own fonts is drawn with similar fonts of the browser. If this becomes a problem, add the `standard_fonts` and `cmaps` folders of pdfjs-dist to `assets/` and pass `standardFontDataUrl` and `cMapUrl` to `getDocument`.
 
 **Comms templates reader**
