@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0] - 2026-12-04
+
+### Added
+- **`assets/richtext.js`**: new shared helper for "formatted text". It reads a PDF with its bold, italic and links (pdf.js, loaded on demand), cleans and glues lines (words cut with a hyphen repaired, a web address cut over two lines kept whole), and copies HTML + plain text to the clipboard so that a paste in the WordPress visual editor keeps links, bold and italics. Used by PDF text cleaner and Comms templates reader.
+- **PDF text cleaner** (`pdftext/pdftext.html`, `pdftext/pdftext.js`): a PDF can now be chosen or dropped instead of pasting text. The result is shown as one card per paragraph, each with its own "Copy" button, plus "Copy all the paragraphs". New option "Keep the links, the bold and the italics" (on by default). New questions in the FAQ (formatting, scanned PDF, two columns, protected PDF).
+- **Comms templates reader** (`commstemplates/commstemplates.html`, `commstemplates/commstemplates.js`): bold, italic and links are now read (Word: runs, `w:hyperlink`, `HYPERLINK` fields; PDF: font names and link annotations), and the "BLURB" texts keep their formatting. Each answer has a "Copy" button that puts formatted text in the clipboard.
+
+### Changed
+- **Comms templates reader** (`commstemplates/commstemplates.html`, `commstemplates/commstemplates.js`): the wide table is replaced by one block per file, with one section per row of the template, one below the other. "not found" and "(empty)" are shown in the sections. The text of a PDF is cleaned like in the PDF text cleaner: **a word cut with a hyphen at the end of a line is now repaired** (before, the hyphen was kept, so "politi-" + "cal" gave "politi-cal"; now it gives "political", and a real "well-" + "known" gives "wellknown"). Ligatures are repaired too. "Copy the events table", "Copy the publications table" and "Download as Excel" are kept, as plain text.
+- **PDF text cleaner** (`pdftext/pdftext.js`): the result is no longer a text box but a list of paragraphs (formatted when read from a PDF). Pasted text still works and gives plain paragraphs.
+- **README**: structure (`assets/richtext.js`), script order, tools table and the sections of both tools updated.
+
 ## [1.0.10] - 2026-12-03
 
 ### Fixed

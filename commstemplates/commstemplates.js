@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let pdfjs = null, files = [], nextId = 1;
+const RT = RichText;
+let files = [], nextId = 1;
 
 /* ---------- What is NOT collected, per type of template (everything else is) ---------- */
 const SHARED_OUT = [
@@ -38,87 +39,95 @@ const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Ma
 function setStatus(t, k) { $("status").textContent = t; $("status").className = k || ""; }
 
 /* ---------- Word (.docx): the first cell of a row is the label, the other cells are the answer ---------- */
-const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-function paraText(p) {
-  let s = "";
-  const walk = n => {
-    for (const c of n.childNodes) {
-      if (c.nodeType !== 1) continue;
+const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", RNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const isOn = el => { const v = el.getAttributeNS(W, "val"); return !(v === "0" || v === "false" || v === "off" || v === "none"); };
+/* Bold and italic of a run of text (also when they come from the styles "Strong" and "Emphasis"). */
+function runStyle(r) {
+  const rpr = [...r.children].find(c => c.localName === "rPr"), has = n => rpr && [...rpr.children].find(c => c.localName === n);
+  const sty = has("rStyle") ? has("rStyle").getAttributeNS(W, "val") || "" : "";
+  return { b: has("b") ? isOn(has("b")) : /strong/i.test(sty), i: has("i") ? isOn(has("i")) : /emphasis/i.test(sty) };
+}
+/* The text of a paragraph as runs (text, bold, italic, link). Deleted text (Track Changes) is not read. */
+function paraRuns(p, rels) {
+  const runs = []; let pend = null, field = null;
+  const add = (t, st, href) => runs.push({ t, b: st.b, i: st.i, href: href || field });
+  const run = (r, href) => {
+    const st = runStyle(r);
+    for (const c of r.children) {
       const t = c.localName;
-      if (t === "t") s += c.textContent;
-      else if (t === "tab") s += " ";
-      else if (t === "br" || t === "cr") s += "\n";
-      else if (t === "noBreakHyphen") s += "-";
-      else if (t === "pPr" || t === "del" || t === "moveFrom" || t === "delText" || t === "instrText") continue;   // deleted text (tracked changes) is not read
-      else walk(c);
+      if (t === "t") add(c.textContent, st, href);
+      else if (t === "tab") add(" ", st, href);
+      else if (t === "br" || t === "cr") add("\n", st, href);
+      else if (t === "noBreakHyphen") add("-", st, href);
+      else if (t === "instrText") { const m = /HYPERLINK\s+"([^"]+)"/i.exec(c.textContent); if (m) pend = m[1]; }
+      else if (t === "fldChar") {
+        const k = c.getAttributeNS(W, "fldCharType");
+        if (k === "separate") { field = pend; pend = null; } else if (k === "end" || k === "begin") { field = k === "end" ? null : field; pend = null; }
+      }
     }
   };
-  walk(p);
-  return s;
+  const walk = (n, href) => {
+    for (const c of n.children) {
+      const t = c.localName;
+      if (t === "r") run(c, href);
+      else if (t === "hyperlink") { const id = c.getAttributeNS(RNS, "id"); walk(c, (id && rels[id]) || href); }
+      else if (t === "fldSimple") { const m = /HYPERLINK\s+"([^"]+)"/i.exec(c.getAttributeNS(W, "instr") || ""); walk(c, m ? m[1] : href); }
+      else if (t === "pPr" || t === "rPr" || t === "del" || t === "moveFrom") continue;
+      else walk(c, href);
+    }
+  };
+  walk(p, null);
+  return runs;
 }
-function cellText(tc) {
+function cellParas(tc, rels) {
   const out = [];
-  for (const p of tc.getElementsByTagNameNS(W, "p"))
-    for (const l of paraText(p).replace(/[ \t\u00A0]+/g, " ").split("\n")) if (l.trim()) out.push(l.trim());
-  return out.join("\n");
+  for (const p of tc.getElementsByTagNameNS(W, "p")) out.push(...RT.paragraphs(paraRuns(p, rels)));
+  return out;
 }
 async function readDocx(buf) {
   const zip = await JSZip.loadAsync(buf), f = zip.file("word/document.xml");
   if (!f) throw new Error("docx");
   const xml = new DOMParser().parseFromString(await f.async("string"), "application/xml");
   if (xml.getElementsByTagName("parsererror").length) throw new Error("docx");
+  /* The addresses of the links are in a separate part of the file. */
+  const rels = {}, rf = zip.file("word/_rels/document.xml.rels");
+  if (rf) {
+    const rx = new DOMParser().parseFromString(await rf.async("string"), "application/xml");
+    for (const r of rx.getElementsByTagName("Relationship")) if (/\/hyperlink$/.test(r.getAttribute("Type") || "")) rels[r.getAttribute("Id")] = r.getAttribute("Target");
+  }
   const rows = [];
   for (const tr of xml.getElementsByTagNameNS(W, "tr")) {
     const cells = [...tr.children].filter(c => c.localName === "tc");
     if (cells.length < 2) continue;   // a row with one cell is a title of a section
-    rows.push({ label: cellText(cells[0]).replace(/\n/g, " "), answer: cells.slice(1).map(cellText).filter(Boolean).join("\n") });
+    rows.push({ label: cellParas(cells[0], rels).map(RT.plain).join(" "), paras: cells.slice(1).flatMap(c => cellParas(c, rels)) });
   }
   /* Free text under the table: "BLURB WEBSITE:", "SOCIAL MEDIA KEY MESSAGES:"... then the paragraphs that follow. */
   const body = xml.getElementsByTagNameNS(W, "body")[0];
   let cur = null;
   for (const p of body ? [...body.children].filter(c => c.localName === "p") : []) {
-    const t = paraText(p).replace(/[ \t\u00A0]+/g, " ").replace(/\n/g, " ").trim(), m = BLURB.exec(t);
-    if (m) { cur = { label: m[1], lines: [] }; rows.push(cur); if (t.slice(m[0].length)) cur.lines.push(t.slice(m[0].length)); }
-    else if (cur && t) cur.lines.push(t);
+    const line = RT.tidy(paraRuns(p, rels).map(r => ({ ...r, t: r.t.replace(/\n/g, " ") }))), t = RT.plain(line), m = BLURB.exec(t);
+    if (m) { cur = { label: m[1], paras: [] }; rows.push(cur); const rest = RT.cut(line, m[0].length); if (RT.plain(rest)) cur.paras.push(rest); }
+    else if (cur && t) cur.paras.push(line);
   }
-  for (const r of rows) if (r.lines) { r.answer = r.lines.join("\n"); delete r.lines; }
-  const head = [...xml.getElementsByTagNameNS(W, "p")].slice(0, 6).map(paraText).join(" ");
+  const head = [...xml.getElementsByTagNameNS(W, "p")].slice(0, 6).map(p => RT.plain(paraRuns(p, rels))).join(" ");
   return { rows, head };
 }
 
 /* ---------- PDF: the table is rebuilt from the position of each piece of text ---------- */
-async function lib() {
-  if (!pdfjs) {
-    pdfjs = await import("../assets/pdf.min.mjs");
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL("../assets/pdf.worker.min.mjs", location.href).href;
-  }
-  return pdfjs;
-}
-function joinItems(its) {
-  let out = "", prev = null;
-  for (const i of its) {
-    if (prev && !/\s$/.test(out) && !/^\s/.test(i.s) && i.x - (prev.x + prev.w) > Math.max(1, i.h * 0.12)) out += " ";
-    out += i.s; prev = i;
-  }
-  return out.replace(/\s+/g, " ").trim();
-}
 const BULLET = /^(?:[●○■▪◦‣•]\s*|[-–—*]\s+|\d+[.)]\s+)/;
-/* Lines of one answer: wrapped lines are glued back, a bullet or a blank line starts a new paragraph. */
-function answerText(lns) {
+/* Lines of one answer, cleaned like the PDF text cleaner: wrapped lines are glued back (a word cut with a hyphen is repaired, a web address cut over two lines stays whole),
+   and a bullet or a blank line starts a new paragraph. Returns paragraphs (arrays of runs). */
+function answerParas(lns) {
   const paras = []; let prev = null;
   for (const ln of lns) {
-    const h = Math.max(...ln.right.map(i => i.h), 10);
-    let t = ln.rightText;
+    const h = Math.max(...ln.right.map(i => i.h), 10), t = RT.plain(ln.rightRuns);
     const fresh = !prev || BULLET.test(t) || (prev.p === ln.p && prev.y - ln.y > 1.45 * Math.max(h, prev.h));
-    t = t.replace(/^[●○■▪◦‣]\s*/, "• ");
-    if (fresh) paras.push(t);
-    else {
-      const last = paras[paras.length - 1];
-      paras[paras.length - 1] = last + (/\p{L}-$/u.test(last) && /^\p{Ll}/u.test(t) ? "" : " ") + t;   // "well-" + "known": the hyphen is real, so it stays
-    }
+    let runs = ln.rightRuns.map(r => ({ ...r }));
+    if (runs.length) runs[0].t = runs[0].t.replace(/^[●○■▪◦‣]\s*/, "• ");
+    if (fresh) paras.push(runs); else paras[paras.length - 1] = RT.glue(paras[paras.length - 1], runs, true).runs;
     prev = { p: ln.p, y: ln.y, h };
   }
-  return paras.join("\n");
+  return paras;
 }
 function pdfRows(items) {
   const byPage = new Map();
@@ -133,7 +142,7 @@ function pdfRows(items) {
   }
   for (const ln of lines) ln.items.sort((a, b) => a.x - b.x);
   /* The free text under the table starts at the first title like "BLURB WEBSITE:". */
-  const first = lines.findIndex(l => BLURB.test(joinItems(l.items)));
+  const first = lines.findIndex(l => BLURB.test(RT.plain(RT.joinPieces(l.items))));
   const tableLines = first < 0 ? lines : lines.slice(0, first), tailLines = first < 0 ? [] : lines.slice(first);
   const L = Math.min(...items.filter(i => i.s.trim()).map(i => i.x));
   /* Where does the answer column start? On a line that starts in the label column, the first big gap is the border of the cell. */
@@ -146,7 +155,7 @@ function pdfRows(items) {
   const cut = cands.length ? Math.min(...cands) - 4 : Infinity;
   for (const ln of tableLines) {
     ln.left = ln.items.filter(i => i.x < cut); ln.right = ln.items.filter(i => i.x >= cut);
-    ln.leftText = joinItems(ln.left); ln.rightText = joinItems(ln.right);
+    ln.leftText = RT.plain(RT.joinPieces(ln.left)); ln.rightRuns = RT.joinPieces(ln.right); ln.rightText = RT.plain(ln.rightRuns);
   }
   /* The labels all start at the same place (the text of the title, the introduction or the section titles starts elsewhere). */
   const starts = new Map();
@@ -169,36 +178,28 @@ function pdfRows(items) {
       if (r.p < ln.p || (r.p === ln.p && r.y + 4 >= ln.y)) { r.right.push(ln); break; }
     }
   }
-  const out = rows.map(r => ({ label: r.label, answer: answerText(r.right) }));
+  const out = rows.map(r => ({ label: r.label, paras: answerParas(r.right) }));
   let cur = null;
   for (const ln of tailLines) {
-    const t = joinItems(ln.items), m = BLURB.exec(t);
-    if (m) { cur = { label: m[1], lines: [] }; out.push(cur); if (t.slice(m[0].length)) cur.lines.push({ p: ln.p, y: ln.y, right: ln.items, rightText: t.slice(m[0].length) }); }
-    else if (cur && t) cur.lines.push({ p: ln.p, y: ln.y, right: ln.items, rightText: t });
+    const runs = RT.joinPieces(ln.items), t = RT.plain(runs), m = BLURB.exec(t);
+    if (m) { cur = { label: m[1], lines: [] }; out.push(cur); const rest = RT.cut(runs, m[0].length); if (RT.plain(rest)) cur.lines.push({ p: ln.p, y: ln.y, right: ln.items, rightRuns: rest }); }
+    else if (cur && t) cur.lines.push({ p: ln.p, y: ln.y, right: ln.items, rightRuns: runs });
   }
-  for (const r of out) if (r.lines) { r.answer = answerText(r.lines); delete r.lines; }
-  const head = lines.slice(0, 6).map(l => joinItems(l.items)).join(" ");
+  for (const r of out) if (r.lines) { r.paras = answerParas(r.lines); delete r.lines; }
+  const head = lines.slice(0, 6).map(l => RT.plain(RT.joinPieces(l.items))).join(" ");
   return { rows: out, head };
 }
 async function readPdf(buf) {
-  const L = await lib();
-  const doc = await L.getDocument({ data: new Uint8Array(buf) }).promise, items = [];
-  for (let p = 1; p <= doc.numPages; p++) {
-    const page = await doc.getPage(p), tc = await page.getTextContent();
-    for (const it of tc.items) if (typeof it.str === "string" && it.str) items.push({ p, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height || Math.abs(it.transform[3]) || 10, s: it.str });
-    page.cleanup();
-  }
-  doc.loadingTask.destroy();
-  if (!items.some(i => i.s.trim())) throw new Error("notext");
-  return pdfRows(items);
+  const { pieces } = await RT.readPieces(buf);   // throws "notext" for a scan
+  return pdfRows(pieces);
 }
 
 /* ---------- Collecting the answers ---------- */
 /* "Title Keep it short! (8 words max)" -> "Title Keep it short!" : the name of the column, without the notes of the template. */
 const shortLabel = l => l.replace(/https?:\/\/\S+/g, " ").split(/ \(/)[0].replace(/\s+/g, " ").trim();
-function cleanAnswer(a) {
-  const t = a.trim();
-  return /^[-–—]$/.test(t) || TEMPLATE_HINTS.has(squash(t)) ? "" : t;
+function cleanParas(paras) {
+  const t = paras.map(RT.plain).join("\n").trim();
+  return /^[-–—]$/.test(t) || TEMPLATE_HINTS.has(squash(t)) ? [] : paras;
 }
 function collect(type, rows) {
   const cols = [], seen = new Set();
@@ -207,7 +208,8 @@ function collect(type, rows) {
     if (!n || SECTION_TITLES.has(n) || LEFT_OUT[type].some(t => t(n))) continue;
     const name = shortLabel(r.label), key = squash(name);
     if (!key || seen.has(key)) continue;
-    seen.add(key); cols.push({ key, name, value: cleanAnswer(r.answer) });
+    const paras = cleanParas(r.paras || (r.answer ? String(r.answer).split("\n").filter(Boolean).map(t => [{ t }]) : []));
+    seen.add(key); cols.push({ key, name, paras, value: RT.toText(paras) });
   }
   return { cols };
 }
@@ -246,24 +248,34 @@ function columnsOf(type) {
   for (const f of ofType(type)) for (const c of f.cols) if (!seen.has(c.key)) { seen.add(c.key); cols.push({ key: c.key, name: c.name }); }
   return cols;
 }
-function tableFor(type) {
-  const list = ofType(type), cols = columnsOf(type);
-  const box = document.createElement("div");
-  const h = Object.assign(document.createElement("h3"), { textContent: TYPE_TITLE[type] + " (" + list.length + (list.length === 1 ? " file)" : " files)") });
-  const wrap = Object.assign(document.createElement("div"), { className: "tablewrap" }), tb = document.createElement("table"), tr = document.createElement("tr");
-  for (const t of ["File", ...cols.map(c => c.name)]) tr.append(Object.assign(document.createElement("th"), { textContent: t }));
-  tb.append(document.createElement("thead"), document.createElement("tbody")); tb.tHead.append(tr);
+const note = text => Object.assign(document.createElement("p"), { className: "nf", textContent: text });
+/* One block per file, and in it one section per row of the template, one below the other, each with its own Copy button. */
+function sectionsFor(type) {
+  const list = ofType(type), cols = columnsOf(type), box = document.createElement("div");
+  box.append(Object.assign(document.createElement("h3"), { textContent: TYPE_TITLE[type] + " (" + list.length + (list.length === 1 ? " file)" : " files)") }));
   for (const f of list) {
-    const row = document.createElement("tr");
-    row.append(Object.assign(document.createElement("td"), { textContent: f.name, className: "fn" }));
+    const card = Object.assign(document.createElement("div"), { className: "card" });
+    card.append(Object.assign(document.createElement("h4"), { textContent: f.name }));
     for (const col of cols) {
-      const c = f.cols.find(x => x.key === col.key), td = document.createElement("td");
-      if (!c) { td.textContent = "not found"; td.className = "nf"; } else td.textContent = c.value;
-      row.append(td);
+      const c = f.cols.find(x => x.key === col.key), field = Object.assign(document.createElement("div"), { className: "field" });
+      const head = Object.assign(document.createElement("div"), { className: "fh" }), ans = Object.assign(document.createElement("div"), { className: "ans" });
+      head.append(Object.assign(document.createElement("span"), { className: "fl", textContent: col.name }));
+      if (!c) ans.append(note("not found"));
+      else if (!c.paras.length) ans.append(note("(empty)"));
+      else {
+        for (const p of c.paras) { const el = document.createElement("p"); el.append(RT.toNodes(p)); ans.append(el); }
+        const btn = Object.assign(document.createElement("button"), { type: "button", className: "cp", textContent: "Copy" });
+        btn.setAttribute("aria-label", "Copy “" + col.name + "” of " + f.name);
+        btn.addEventListener("click", async () => {
+          const ok = await RT.copyRich(RT.toHtml(c.paras), RT.toText(c.paras));
+          btn.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+        });
+        head.append(btn);
+      }
+      field.append(head, ans); card.append(field);
     }
-    tb.tBodies[0].append(row);
+    box.append(card);
   }
-  wrap.append(tb); box.append(h, wrap);
   const missing = list.filter(f => cols.some(col => !f.cols.some(x => x.key === col.key)));
   if (missing.length) box.append(Object.assign(document.createElement("p"), { className: "hint error", textContent: "“not found” means the file has no row with that title (the template may have been changed): " + missing.map(f => f.name).join(", ") + "." }));
   return box;
@@ -271,7 +283,7 @@ function tableFor(type) {
 function refresh() {
   renderFiles();
   const ev = ofType("events").length, pu = ofType("publications").length;
-  $("results").replaceChildren(...[ev ? tableFor("events") : null, pu ? tableFor("publications") : null].filter(Boolean));
+  $("results").replaceChildren(...[ev ? sectionsFor("events") : null, pu ? sectionsFor("publications") : null].filter(Boolean));
   $("empty").hidden = ev + pu > 0;
   $("copyEvents").hidden = !ev; $("copyPubs").hidden = !pu; $("copyEvents").disabled = !ev; $("copyPubs").disabled = !pu; $("dl").disabled = !(ev + pu);
   $("step1").classList.toggle("done", files.length > 0); $("step2").classList.toggle("done", ev + pu > 0); $("step3").classList.toggle("ready", ev + pu > 0);

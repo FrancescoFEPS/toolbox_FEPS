@@ -16,13 +16,16 @@ main{display:block;max-width:none}
 .files .meta{color:var(--muted);font-size:.9rem}
 .files .meta.bad{color:#b00020;white-space:normal;text-align:right}
 .files button{font:inherit;font-size:.9rem;padding:4px 9px;border:1px solid var(--red-dark);border-radius:6px;background:#fff;color:var(--red-dark);cursor:pointer}
-.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);max-height:520px;margin:6px 0 14px}
-.tablewrap table{border-collapse:collapse;font-size:.88rem}
-.tablewrap th,.tablewrap td{padding:7px 10px;border-bottom:1px solid #eceef1;border-right:1px solid #eceef1;text-align:left;vertical-align:top;min-width:200px;max-width:360px;white-space:pre-wrap;overflow-wrap:anywhere}
-.tablewrap th{position:sticky;top:0;background:#f8f9fb;z-index:1}
-.tablewrap td.fn{min-width:160px;font-weight:600;position:sticky;left:0;background:#fff;z-index:1}
-.tablewrap th:first-child{left:0;z-index:2}
-.tablewrap td.nf{color:var(--muted);font-style:italic}
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:6px 16px 10px;margin:8px 0 18px}
+.card h4{margin:12px 0 6px;font-size:1rem;overflow-wrap:anywhere}
+.field{padding:10px 0;border-top:1px solid #eceef1}
+.fh{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.fl{font-weight:600;font-size:.92rem;color:#3d4552}
+.ans p{margin:6px 0 0;overflow-wrap:anywhere;line-height:1.5}
+.ans p.nf{color:var(--muted);font-style:italic}
+.ans a{color:var(--red-dark)}
+button.cp{font:inherit;font-size:.9rem;padding:4px 12px;border:1px solid #8f98a6;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;white-space:nowrap}
+button.cp:hover{background:var(--tint);border-color:var(--red)}
 #results h3{margin:14px 0 0;font-size:1.05rem}
 .actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}
 button.alt{font:inherit;font-weight:700;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:var(--r);padding:12px 22px;cursor:pointer}
@@ -37,8 +40,8 @@ button.alt:hover:not(:disabled){background:var(--tint);border-color:var(--red)}b
   <header>
     <p class="back"><a href="../">Back to all tools</a></p>
     <h1>Comms templates reader</h1>
-    <p class="lede">Drop the filled-in “events” and “publications” comms templates (Word or PDF) and get the answers you need in one table.</p>
-    <p class="how">How it works: the page recognises each file by its name, reads the table inside it and collects the answers, row by row. A few rows you do not need are left out. Cells that are empty are fine. Nothing is changed in your files.</p>
+    <p class="lede">Drop the filled-in “events” and “publications” comms templates (Word or PDF) and get the answers you need, one section below the other, each with its Copy button.</p>
+    <p class="how">How it works: the page recognises each file by its name, reads the table inside it and collects the answers, row by row. The text is cleaned like in the PDF text cleaner, and the links, the bold and the italics are kept. A few rows you do not need are left out. Empty answers are fine. Nothing is changed in your files.</p>
   </header>
   <main>
     <div class="steps">
@@ -55,8 +58,8 @@ button.alt:hover:not(:disabled){background:var(--tint);border-color:var(--red)}b
       </div></section>
 
       <section class="step" id="step2"><div class="num" aria-hidden="true"><span>2</span></div><div>
-        <h2>Check what was found</h2>
-        <p>Every row of the template is collected (also the “BLURB” and “SOCIAL MEDIA KEY MESSAGES” texts under the table), <strong>except</strong>: for events, the hashtags and influencers, the comments for comms and the partners’ comms contact; for publications, the added value (“what makes this publication different”), the key findings, the argument, the methodology, the case studies, the hashtags and influencers, the comments for comms and the partners’ comms contact.</p>
+        <h2>Check and copy what was found</h2>
+        <p>Each file has its own block, with one section per row of the template. Click “Copy” next to an answer, then paste it in the WordPress visual editor: the links, the bold and the italics come with it. Every row of the template is collected (also the “BLURB” and “SOCIAL MEDIA KEY MESSAGES” texts under the table), <strong>except</strong>: for events, the hashtags and influencers, the comments for comms and the partners’ comms contact; for publications, the added value (“what makes this publication different”), the key findings, the argument, the methodology, the case studies, the hashtags and influencers, the comments for comms and the partners’ comms contact.</p>
         <div id="empty" class="empty">The answers will appear here once you add a file.</div>
         <div id="results"></div>
       </div></section>
@@ -69,7 +72,7 @@ button.alt:hover:not(:disabled){background:var(--tint);border-color:var(--red)}b
           <button type="button" class="alt" id="dl" disabled>Download as Excel</button>
         </div>
         <p id="copied" role="status" aria-live="polite" class="hint"></p>
-        <p class="hint">“Copy” puts the table in your clipboard: click in a cell of Google Sheets or Excel and paste. The Excel file has one sheet for the events and one for the publications.</p>
+        <p class="hint">These buttons copy a whole table as plain text (no links, bold or italics): click in a cell of Google Sheets or Excel and paste. The Excel file has one sheet for the events and one for the publications. To keep the formatting of an answer, use its own “Copy” button above.</p>
       </div></section>
     </div>
   </main>
@@ -78,16 +81,18 @@ button.alt:hover:not(:disabled){background:var(--tint);border-color:var(--red)}b
     <h2>Questions</h2>
     <details><summary>Are my files uploaded anywhere?</summary><div><p>No. Everything happens inside your browser, on your computer.</p></div></details>
     <details><summary>The page says a file is “not recognised”</summary><div><p>The name of the file must contain “template - events” or “template - publications”. Rename the file and add it again. If the name is wrong but the title inside the file is the usual one (“EVENTS’ TEMPLATE FOR COMMS”), the page also recognises it from the title.</p></div></details>
-    <details><summary>A cell says “not found”</summary><div><p>The columns come from the rows of the templates. “Not found” means this file has no row with that title: the template may have been changed (a row added, removed or renamed). An <em>empty</em> answer is not “not found”: the cell is simply left blank.</p></div></details>
+    <details><summary>A section says “not found”</summary><div><p>The sections come from the rows of the templates. “Not found” means this file has no row with that title: the template may have been changed (a row added, removed or renamed). An <em>empty</em> answer is not “not found”: it says “(empty)”.</p></div></details>
+    <details><summary>Are the links, the bold and the italics really kept?</summary><div><p>Yes, with the “Copy” button of each answer. In a Word file, they come from the file. In a PDF, links are read from the clickable links of the file, and bold and italics from the name of the font (for example “Calibri-Bold”): a font that does not say it is bold in its name comes out as normal text. The Excel file and the “copy the table” buttons give plain text.</p></div></details>
     <details><summary>Why is the text already written in the template not in the table?</summary><div><p>The notes of the template that are still there when nobody wrote anything (“Shutterstock link of the picture”, “Only if directly connected…”, or a single dash) are treated as an empty answer.</p></div></details>
     <details><summary>What about suggestions made with Track Changes?</summary><div><p>In a Word file, text that was added with Track Changes is read, and text that was deleted is ignored. Comments in the margin are not read. In a PDF, the text is read as it is printed, so a deleted text that is still visible (crossed out) is read too.</p></div></details>
-    <details><summary>The text of a PDF answer is not exactly as written</summary><div><p>A PDF has no real table: the page rebuilds it from the position of the text. Lines cut at the end of a line are glued back together, and a bullet or a blank line starts a new line in the cell. Check the answers of a PDF against the file when it matters, and prefer the Word file if you have both.</p></div></details>
+    <details><summary>The text of a PDF answer is not exactly as written</summary><div><p>A PDF has no real table: the page rebuilds it from the position of the text. Lines cut at the end of a line are glued back together (a word cut with a hyphen is repaired, as in the PDF text cleaner, so “well-known” cut at its hyphen loses it), and a bullet or a blank line starts a new paragraph. Check the answers of a PDF against the file when it matters, and prefer the Word file if you have both.</p></div></details>
     <details><summary>A PDF made from a scan is not read</summary><div><p>A scan is a picture of the page, with no text inside, so there is nothing to read. Ask for the Word file or a PDF exported from Word or Google Docs.</p></div></details>
     <details><summary>An old Word file (.doc) is not read</summary><div><p>Open it in Word and save it again as .docx.</p></div></details>
   </section>
 
   <footer>Everything runs in your browser: your files never leave your computer.</footer>
 </div>
+<script src="../assets/richtext.js"></script>
 <script src="commstemplates.js"></script>
 </body>
 </html>
