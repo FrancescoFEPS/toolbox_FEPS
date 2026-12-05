@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PDF to JPG</title>
+<title>PDF to image</title>
 <link rel="icon" type="image/png" sizes="64x64" href="../favicon/favicon.png">
 <link rel="stylesheet" href="../assets/style.css">
 <script src="../assets/jszip.min.js"></script>
@@ -26,9 +26,9 @@ progress{width:100%;height:14px;accent-color:var(--red)}
 <div class="wrap">
   <header>
     <p class="back"><a href="../">Back to all tools</a></p>
-    <h1>PDF to JPG</h1>
-    <p class="lede">Turn the pages of a PDF into JPG images.</p>
-    <p class="how">How it works: you choose a PDF, say which pages you want and how sharp the images should be. One page gives one JPG; several pages give a zip file with one JPG per page. Your PDF is never changed.</p>
+    <h1>PDF to image</h1>
+    <p class="lede">Turn the pages of a PDF into images: JPG, PNG or WebP.</p>
+    <p class="how">How it works: you choose a PDF, say which pages you want, the type of image and how sharp the images should be. One page gives one image; several pages give a zip file with one image per page. Your PDF is never changed.</p>
   </header>
   <main>
     <div class="steps">
@@ -54,16 +54,19 @@ progress{width:100%;height:14px;accent-color:var(--red)}
           <p class="hint" style="margin:0">Separate with commas. “10-” means page 10 to the end.</p>
         </div>
         <div class="fields">
+          <label>Type of image
+            <select id="fmt"><option value="image/jpeg" selected>JPG (smaller files, for photos)</option><option value="image/png">PNG (sharper text, heavier files)</option><option value="image/webp">WebP (small and modern, not accepted everywhere)</option></select>
+          </label>
           <label>Sharpness
             <select id="dpi"><option value="96">Screen (small files, for the web or an email)</option><option value="150" selected>Standard (good for most uses)</option><option value="300">High (for printing, large files)</option></select>
           </label>
-          <label><span>JPG quality: <span id="qVal">90</span>%</span><input id="q" type="range" min="60" max="100" value="90"></label>
+          <label id="qBox"><span>Quality: <span id="qVal">90</span>%</span><input id="q" type="range" min="60" max="100" value="90"></label>
         </div>
       </div></section>
 
       <section class="step" id="step3"><div class="num" aria-hidden="true"><span>3</span></div><div>
         <h2>Download</h2>
-        <button type="button" class="go" id="go" disabled>Convert to JPG</button>
+        <button type="button" class="go" id="go" disabled>Convert to images</button>
         <p><progress id="bar" max="100" value="0" hidden></progress></p>
       </div></section>
     </div>
@@ -78,9 +81,10 @@ progress{width:100%;height:14px;accent-color:var(--red)}
   <section class="faq" aria-label="Questions and answers">
     <h2>Questions</h2>
     <details><summary>Is my PDF uploaded anywhere?</summary><div><p>No. Everything happens inside your browser, on your computer.</p></div></details>
-    <details><summary>What do I get?</summary><div><p>For one page, a single JPG. For several pages, a zip file with one JPG per page, named after the PDF and the page number, for example <code>report_p01.jpg</code>, <code>report_p02.jpg</code>. Open the zip first, then use the images.</p></div></details>
+    <details><summary>What do I get?</summary><div><p>For one page, a single image. For several pages, a zip file with one image per page, named after the PDF and the page number, for example <code>report_p01.png</code>, <code>report_p02.png</code>. Open the zip first, then use the images.</p></div></details>
+    <details><summary>Which type of image should I choose?</summary><div><p>JPG gives the lightest files and suits pages with photos. PNG keeps text and fine lines perfectly sharp, but the files are heavier. WebP is small, but some programs and websites do not accept it: if in doubt, choose JPG or PNG.</p></div></details>
     <details><summary>Which sharpness should I choose?</summary><div><p>“Standard” is enough for the website, a newsletter or a slide. Choose “High” only if the image will be printed or if small text must stay readable when you zoom in. The higher it is, the heavier the files.</p></div></details>
-    <details><summary>The background of my page is white, but it was transparent</summary><div><p>A JPG cannot be transparent, so the page is always drawn on a white background.</p></div></details>
+    <details><summary>The background of my page is white, but it was transparent</summary><div><p>The pages are always drawn on a white background, whatever the type of image (a PNG could be transparent, but a PDF page rarely is).</p></div></details>
     <details><summary>The page says the PDF is protected</summary><div><p>The file needs a password. Open it, remove the protection (or print it to a new PDF), and try again.</p></div></details>
     <details><summary>The text or the fonts look different from the PDF</summary><div><p>If the PDF does not contain its own fonts, your browser uses similar ones. Open the PDF in a PDF reader, export it again with the fonts included, and try again.</p></div></details>
     <details><summary>The page says it was made a little smaller</summary><div><p>A very large page (a poster, for example) at high sharpness would be too big for the browser, so it is reduced to fit. Choose a lower sharpness to avoid it.</p></div></details>

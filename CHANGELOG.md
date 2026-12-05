@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.1] - 2026-12-05
+
+### Added
+- **Image resizer – Teams emoji** (`imageresizer/imageresizer.html`, `imageresizer/imageresizer.js`): new choice "Teams emoji" in step 2. It makes a small square image (64, 128 or 256 px) for a Teams custom emoji: the whole image on a transparent square, or cut to fill the square. PNG by default; WebP is switched off for an emoji (Teams accepts JPG, PNG and GIF). The file is named `<image>_emoji_<size>.png`. New FAQ entries (how to add the emoji in Teams, animated emoji).
+- **PDF to image** (`pdfjpeg/pdfjpeg.html`, `pdfjpeg/pdfjpeg.js`): new "Type of image" choice: JPG (as before), PNG or WebP. The quality slider is hidden for PNG. File and zip names follow the real type (`report_p01.png`, `report_png.zip`).
+
+### Changed
+- **PDF to image** (`pdfjpeg/pdfjpeg.html`, `index.html`): the tool is renamed from "PDF to JPG" to "PDF to image" (title, texts, FAQ and home card). The folder and the file names (`pdfjpeg/`) are unchanged.
+- **Home page** (`index.html`): the Image resizer card mentions Teams emoji.
+- **README**: tools table, Image resizer and PDF to image sections updated.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

@@ -25,16 +25,26 @@ let bmp = null, file = null, zoom = 1, cx = null, cy = null, timer = 0;
 const canvas = $("stage"), ctx = canvas.getContext("2d");
 
 /* ---------- Small helpers ---------- */
-const mode = () => document.querySelector('input[name="mode"]:checked').value;
+/* The choice in step 2 ("emoji" is its own choice) and the way the image is really treated:
+   a Teams emoji is either the whole image on a transparent square ("pad") or the image cut to fill the square ("crop"). */
+const rawMode = () => document.querySelector('input[name="mode"]:checked').value;
+const mode = () => rawMode() === "emoji" ? ($("emojiCut").checked ? "crop" : "pad") : rawMode();
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 function setStatus(t, k) { $("status").textContent = t; $("status").className = k || ""; }
 function target() {
+  if (rawMode() === "emoji") { const s = parseInt($("emojiSize").value, 10); return { W: s, H: s }; }
   if (mode() === "same") return bmp ? { W: bmp.width, H: bmp.height } : null;   // original size: nothing to type
   const clamp = v => Math.min(MAX_SIDE, parseInt(v, 10));
   const W = clamp($("w").value), H = clamp($("h").value);
   const okW = W > 0, okH = H > 0;
   if (mode() === "fit") return okW || okH ? { W: okW ? W : Infinity, H: okH ? H : Infinity } : null;
   return okW && okH ? { W, H } : null;
+}
+/* Teams accepts JPG, PNG and GIF, not WebP: for an emoji, WebP is switched off and PNG is the default. */
+function syncFormat(forcePng) {
+  const emoji = rawMode() === "emoji", webp = [...$("fmt").options].find(o => o.value === "image/webp");
+  webp.disabled = emoji;
+  if (emoji && (forcePng || $("fmt").value === "image/webp")) $("fmt").value = "image/png";
 }
 
 /* ---------- Presets ---------- */
@@ -51,12 +61,14 @@ $("preset").value = "0"; applyPreset();
 
 /* ---------- Drawing ---------- */
 function render() {
-  const m = mode(), t = target();
+  const m = mode(), emoji = rawMode() === "emoji", t = target();
   $("cropTools").hidden = m !== "crop";
-  $("bgTools").hidden = m !== "pad";
-  $("sizeBox").hidden = m === "same";
+  $("bgTools").hidden = m !== "pad" || emoji;
+  $("sizeBox").hidden = m === "same" || emoji;
+  $("emojiBox").hidden = !emoji;
   $("sameNote").hidden = m !== "same";
   canvas.className = m === "crop" ? "crop" : "";
+  syncFormat(false);
   $("step2").classList.toggle("done", !!bmp && !!t);
   $("go").disabled = !(bmp && t);
   $("step3").classList.toggle("ready", !!bmp && !!t);
@@ -85,9 +97,9 @@ function render() {
   }
   canvas.width = cw; canvas.height = ch;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  const transparent = m === "pad" && $("transparent").checked && fmt !== "image/jpeg";
+  const transparent = emoji ? fmt !== "image/jpeg" : m === "pad" && $("transparent").checked && fmt !== "image/jpeg";
   if (fmt === "image/jpeg" || (m === "pad" && !transparent)) {
-    ctx.fillStyle = m === "pad" && !transparent ? $("bg").value : "#ffffff";
+    ctx.fillStyle = m === "pad" && !transparent && !emoji ? $("bg").value : "#ffffff";
     ctx.fillRect(0, 0, cw, ch);
   }
   ctx.drawImage(bmp, dx, dy, dw, dh);
@@ -113,7 +125,8 @@ $("transparent").addEventListener("change", render);
 $("bg").addEventListener("input", render);
 $("q").addEventListener("input", () => { $("qVal").textContent = $("q").value; render(); });
 $("zoom").addEventListener("input", () => { zoom = $("zoom").value / 100; render(); });
-for (const r of document.querySelectorAll('input[name="mode"]')) r.addEventListener("change", () => { cx = cy = null; render(); });
+for (const id of ["emojiSize", "emojiCut"]) $(id).addEventListener("change", () => { cx = cy = null; render(); });
+for (const r of document.querySelectorAll('input[name="mode"]')) r.addEventListener("change", () => { cx = cy = null; if (rawMode() === "emoji") syncFormat(true); render(); });
 
 $("go").addEventListener("click", async () => {
   setStatus("Preparing the image…");
@@ -122,9 +135,9 @@ $("go").addEventListener("click", async () => {
     if (!b) throw new Error("the browser could not create the image");
     const base = file.name.replace(/\.[^.]+$/, "");
     const url = URL.createObjectURL(b);
-    const a = Object.assign(document.createElement("a"), { href: url, download: base + "_" + canvas.width + "x" + canvas.height + "." + EXT[b.type] });
+    const a = Object.assign(document.createElement("a"), { href: url, download: (rawMode() === "emoji" ? base + "_emoji_" : base + "_") + canvas.width + "x" + canvas.height + "." + EXT[b.type] });
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-    setStatus("Done: " + a.download + " downloaded (" + kb(b.size) + ").", "ok");
+    setStatus("Done: " + a.download + " downloaded (" + kb(b.size) + ")." + (rawMode() === "emoji" ? " In Teams: Emoji, then “Your org’s emoji”, then the + button." : ""), "ok");
   } catch (e) { setStatus("Something went wrong: " + e.message, "error"); }
 });
 
@@ -181,6 +194,7 @@ async function loadImage(f) {
     const b = await decode(f); setStatus("");
     bmp = b; file = f; zoom = 1; cx = cy = null; $("zoom").value = 100;
     $("fmt").value = f.type === "image/png" || isSvg(f) || isGif(f) ? "image/png" : f.type === "image/webp" ? "image/webp" : "image/jpeg";
+    if (rawMode() === "emoji") syncFormat(true);
     $("fileMain").textContent = f.name; $("fileSub").textContent = "Click to change."; $("drop").classList.add("loaded");
     $("srcInfo").textContent = "Original: " + b.width + " × " + b.height + " px, " + kb(f.size) + "." +
       (isHeic(f) ? " Converted from HEIC." : "") +
