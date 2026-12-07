@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.2] - 2026-12-07
+
+### Fixed
+- **Registration list** (`registration/registration.js`): the wrong column was made wider. The Word templates now have a last column with the consent sentence ("I consent that images and video sequences… (Y/N)"), where only Y or N is written, and the code widened it thinking it was the signature column. Now the **Signature** column (found by its header) gets the extra width (1984 to 4302), and the consent column is narrow (3827 to 1509, about 11% of the table), so its long header wraps on more lines. The other columns keep their width. If a template has no consent column, the signature column still grows to 160% (at most 45%) as before.
+- **README**: Registration list section updated.
+
 ## [1.1.1] - 2026-12-05
 
 ### Added
