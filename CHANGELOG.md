@@ -1,12 +1,12 @@
 # Changelog
 
-## [1.1.2] - 2026-12-07
+## [1.1.3] - 2026-12-07
 
 ### Fixed
 - **Registration list** (`registration/registration.js`): the wrong column was made wider. The Word templates now have a last column with the consent sentence ("I consent that images and video sequences… (Y/N)"), where only Y or N is written, and the code widened it thinking it was the signature column. Now the **Signature** column (found by its header) gets the extra width (1984 to 4302), and the consent column is narrow (3827 to 1509, about 11% of the table), so its long header wraps on more lines. The other columns keep their width. If a template has no consent column, the signature column still grows to 160% (at most 45%) as before.
 - **README**: Registration list section updated.
 
-## [1.1.1] - 2026-12-05
+## [1.1.2] - 2026-12-05
 
 ### Added
 - **Image resizer – Teams emoji** (`imageresizer/imageresizer.html`, `imageresizer/imageresizer.js`): new choice "Teams emoji" in step 2. It makes a small square image (64, 128 or 256 px) for a Teams custom emoji: the whole image on a transparent square, or cut to fill the square. PNG by default; WebP is switched off for an emoji (Teams accepts JPG, PNG and GIF). The file is named `<image>_emoji_<size>.png`. New FAQ entries (how to add the emoji in Teams, animated emoji).
@@ -17,7 +17,7 @@
 - **Home page** (`index.html`): the Image resizer card mentions Teams emoji.
 - **README**: tools table, Image resizer and PDF to image sections updated.
 
-## [1.1.0] - 2026-12-04
+## [1.1.1] - 2026-12-04
 
 ### Added
 - **`assets/richtext.js`**: new shared helper for "formatted text". It reads a PDF with its bold, italic and links (pdf.js, loaded on demand), cleans and glues lines (words cut with a hyphen repaired, a web address cut over two lines kept whole), and copies HTML + plain text to the clipboard so that a paste in the WordPress visual editor keeps links, bold and italics. Used by PDF text cleaner and Comms templates reader.
