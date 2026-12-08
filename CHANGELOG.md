@@ -4,7 +4,6 @@
 
 ### Changed
 - **Registration list** (`registration/registration.js`): the column widths of the Word template are no longer changed. The Signature and consent columns are now set directly in `Registration_template.docx` and `Registration_template_FEPS.docx` (shorter consent text), so the code that widened the Signature column and narrowed the consent column (added in 1.1.3, and the 160% signature widening before it) is removed.
-- **README**: Registration list section updated.
 
 ## [1.1.3] - 2026-12-07
 
