@@ -294,35 +294,10 @@ async function buildDoc() {
   if (!rows || rows.length < 2) {
     throw new Error("The registration table in the Word template must have a header row and a template row.");
   }
-  let open = tbl.slice(0, tbl.indexOf(rows[0]));
+  const open = tbl.slice(0, tbl.indexOf(rows[0]));
 
-  // Column widths. The "Signature" column gets wider; the consent column (a long sentence, but the answer is only Y/N)
-  // is made narrow, so its header simply wraps on more lines. The other columns keep their width.
-  const grid = [...open.matchAll(/<w:gridCol w:w="(\d+)"/g)].map(m => +m[1]);
-  let newW = null;
-  if (grid.length >= 3 && (rows[0].match(/<w:tcW w:w="\d+"/g) || []).length === grid.length) {
-    const heads = (rows[0].match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []).map(c => (c.match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>/g) || []).map(t => t.replace(/<[^>]*>/g, "")).join(""));
-    const tot = grid.reduce((a, b) => a + b, 0), last = grid.length - 1;
-    let sigI = heads.findIndex(h => /signature/i.test(h)), yesI = heads.findIndex(h => /consent|\(Y\/N\)/i.test(h));
-    if (sigI < 0) sigI = last;
-    if (yesI >= 0 && yesI !== sigI) {
-      const yes = Math.min(grid[yesI], Math.round(tot * 0.11));   // narrow: only Y or N is written there
-      newW = grid.slice(); newW[yesI] = yes; newW[sigI] = grid[sigI] + (grid[yesI] - yes);
-    } else {   // no consent column: the signature column grows to 160% of its width, at most 45% of the table; the others shrink
-      const sigW = grid[sigI], sig = Math.min(Math.round(tot * 0.45), Math.round(sigW * 1.6));
-      if (sig > sigW) { const k = (tot - sig) / (tot - sigW); newW = grid.map((w, i) => i === sigI ? sig : Math.round(w * k)); }
-    }
-  }
-  const reW = x => {
-    if (!newW) return x;
-    let i = 0;
-    return x.replace(/<w:tcW w:w="\d+"/g, m => i < newW.length ? '<w:tcW w:w="' + newW[i++] + '"' : m);
-  };
-  if (newW) {
-    let j = 0;
-    open = open.replace(/<w:gridCol w:w="\d+"/g, m => '<w:gridCol w:w="' + newW[j++] + '"');
-  }
-  const head = reW(strip(rows[0])), blank = reW(strip(rows[1]));
+  // Column widths are those of the Word template: they are not changed here.
+  const head = strip(rows[0]), blank = strip(rows[1]);
 
   // First name and last name in bold
   const fill = vals => {
